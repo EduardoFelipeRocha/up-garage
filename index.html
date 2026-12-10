@@ -36,14 +36,61 @@ function download(blob,name){const a=document.createElement('a');a.href=URL.crea
 function exportCSV(){const cell=x=>'"'+String(x??'').replace(/"/g,'""')+'"';const line=a=>a.map(cell).join(';');const vehicle=[['UP! GARAGE — RELATÓRIO DO VEÍCULO'],['Tipo',car.type||'Não informado'],['Marca',car.brand||'Não informada'],['Modelo',car.model||(car.name||'Não informado')],['Versão / motor',car.version||'Não informado'],['Ano',car.year||'Não informado'],['Cor',car.color||'Não informada'],['Quilometragem atual',car.km?String(car.km)+' km':'Não informada'],['Relatório gerado em',new Date().toLocaleDateString('pt-BR')],[],['HISTÓRICO DE SERVIÇOS'],['Data','Serviço','Categoria','Km do serviço','Valor (R$)','Peça/marca','Oficina/loja','Observações']];const rows=records.map(r=>[r.date,r.title,r.category,r.km,r.cost,r.part,r.shop,r.notes]);download(new Blob(['\ufeff'+[...vehicle,...rows].map(line).join('\r\n')],{type:'text/csv;charset=utf-8'}),'up-garage-relatorio-veiculo.csv')}
 function exportJSON(){download(new Blob([JSON.stringify({car,records},null,2)],{type:'application/json'}),'up-garage-backup.json')}
 function exportPDF(){
- const vehicleName=[car.brand,car.model].filter(Boolean).join(' ')||car.name||'Veículo não configurado';
- const details=[['Tipo',car.type],['Marca',car.brand],['Modelo',car.model||car.name],['Versão / motor',car.version],['Ano',car.year],['Cor',car.color],['Quilometragem atual',car.km?String(car.km)+' km':'']].filter(x=>x[1]);
+ const clean=v=>String(v??'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^\\x20-\\x7E]/g,' ').replace(/\\s+/g,' ').trim();
+ const vehicleName=clean([car.brand,car.model].filter(Boolean).join(' ')||car.name||'Veiculo nao configurado');
+ const details=[['Tipo',car.type],['Marca',car.brand],['Modelo',car.model||car.name],['Versao / motor',car.version],['Ano',car.year],['Cor',car.color],['Quilometragem atual',car.km?car.km+' km':'']].filter(x=>x[1]);
  const sorted=[...records].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
  const total=sorted.reduce((n,r)=>n+Number(r.cost||0),0);
- const detailGrid=details.map(([k,v])=>'<div style="border:1px solid #dbe2e8;border-radius:8px;padding:9px"><small style="display:block;color:#718092;font-size:9px;margin-bottom:4px">'+esc(k)+'</small><strong style="font-size:11px">'+esc(v)+'</strong></div>').join('');
- const rows=sorted.map(r=>'<tr><td>'+dateBR(r.date)+'</td><td>'+esc(r.category||'—')+'</td><td><strong>'+esc(r.title||'—')+'</strong>'+(r.part?'<br><small>Peça: '+esc(r.part)+'</small>':'')+(r.shop?'<br><small>Local: '+esc(r.shop)+'</small>':'')+(r.notes?'<br><small>'+esc(r.notes)+'</small>':'')+(r.photo?'<br><img style="max-width:100px;max-height:70px" src="'+r.photo+'">':'')+'</td><td>'+(r.km?esc(r.km)+' km':'—')+'</td><td style="font-weight:700;white-space:nowrap">'+money(r.cost)+'</td></tr>').join('');
- $('printReport').innerHTML='<div style="color:#17212b;background:#fff;font:12px Arial,sans-serif;padding:24px"><header style="border-bottom:3px solid #e6a92d;padding-bottom:16px;margin-bottom:18px"><div style="font-size:10px;letter-spacing:3px;font-weight:800;color:#526477">UP! <b style="color:#d18c10">GARAGE</b></div><div style="margin-top:18px;color:#687787;text-transform:uppercase;letter-spacing:1.6px;font-size:9px">Relatório do veículo</div><h1 style="font-size:25px;line-height:1.15;margin:6px 0 4px">'+esc(vehicleName)+'</h1><p style="color:#627182;margin:0">Histórico de manutenções, consertos e melhorias · Emitido em '+new Date().toLocaleDateString('pt-BR')+'</p></header><section style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0">'+(detailGrid||'Dados do veículo não cadastrados')+'</section><section style="display:flex;gap:9px;margin:16px 0"><div style="flex:1;background:#f1f5f8;padding:11px;border-radius:8px"><small>REGISTROS</small><h2 style="margin:4px 0">'+sorted.length+'</h2></div><div style="flex:1;background:#f1f5f8;padding:11px;border-radius:8px"><small>TOTAL REGISTRADO</small><h2 style="margin:4px 0">'+money(total)+'</h2></div><div style="flex:1;background:#f1f5f8;padding:11px;border-radius:8px"><small>VALOR MÉDIO</small><h2 style="margin:4px 0">'+money(sorted.length?total/sorted.length:0)+'</h2></div></section><h2 style="font-size:15px;margin:22px 0 8px">Histórico de serviços</h2>'+(sorted.length?'<table style="width:100%;border-collapse:collapse;table-layout:fixed"><thead><tr style="background:#172b3c;color:white"><th style="padding:9px 7px;text-align:left">Data</th><th style="padding:9px 7px;text-align:left">Categoria</th><th style="padding:9px 7px;text-align:left">Serviço e detalhes</th><th style="padding:9px 7px;text-align:left">Km</th><th style="padding:9px 7px;text-align:left">Valor</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p>Nenhum serviço foi registrado ainda.</p>')+'<footer style="margin-top:22px;padding-top:9px;border-top:1px solid #dbe2e8;color:#778594;font-size:9px">Up! Garage · Relatório gerado a partir dos registros salvos neste dispositivo.</footer></div>';
- window.print();
+ const lines=['UP! GARAGE','RELATORIO DO VEICULO',vehicleName,'Emitido em '+new Date().toLocaleDateString('pt-BR'),''];
+ lines.push('DADOS DO VEICULO');
+ if(details.length)details.forEach(([k,v])=>lines.push(clean(k)+': '+clean(v)));else lines.push('Dados do veiculo nao cadastrados.');
+ lines.push('','RESUMO','Registros: '+sorted.length,'Total registrado: '+money(total),'Valor medio por registro: '+money(sorted.length?total/sorted.length:0),'','HISTORICO DE SERVICOS');
+ if(!sorted.length)lines.push('Nenhum servico registrado.');
+ sorted.forEach((r,i)=>{
+  lines.push('',(i+1)+'. '+clean(r.title||'Servico sem titulo'));
+  lines.push('Data: '+(r.date?dateBR(r.date):'Nao informada')+' | Categoria: '+clean(r.category||'—'));
+  lines.push('Quilometragem: '+(r.km?clean(r.km)+' km':'Nao informada')+' | Valor: '+money(r.cost));
+  if(r.part)lines.push('Peca / marca: '+clean(r.part));
+  if(r.shop)lines.push('Local: '+clean(r.shop));
+  if(r.notes)lines.push('Observacoes: '+clean(r.notes));
+ });
+ lines.push('','Up! Garage - Relatorio gerado com os dados salvos neste dispositivo.');
+ const wrapped=[];
+ lines.forEach(line=>{
+  if(!line){wrapped.push('');return}
+  let rest=line;
+  while(rest.length>88){let cut=rest.lastIndexOf(' ',88);if(cut<35)cut=88;wrapped.push(rest.slice(0,cut));rest=rest.slice(cut).trim()}
+  wrapped.push(rest);
+ });
+ const pages=[];for(let i=0;i<wrapped.length;i+=48)pages.push(wrapped.slice(i,i+48));
+ const enc=new TextEncoder(),objects=[];
+ objects[1]='<< /Type /Catalog /Pages 2 0 R >>';
+ objects[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+ const pageRefs=[];
+ pages.forEach((page,i)=>{
+  const pageId=4+i*2,contentId=pageId+1;pageRefs.push(pageId+' 0 R');
+  let stream='BT\n/F1 10 Tf\n48 794 Td\n';
+  page.forEach((line,j)=>{if(j)stream+='0 -15 Td\n';const safe=line.replace(/\\\\/g,'\\\\\\\\').replace(/\\(/g,'\\\\(').replace(/\\)/g,'\\\\)');stream+='('+safe+') Tj\n'});
+  stream+='ET';
+  objects[pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+contentId+' 0 R >>';
+  objects[contentId]='<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'\nendstream';
+ });
+ objects[2]='<< /Type /Pages /Kids ['+pageRefs.join(' ')+'] /Count '+pages.length+' >>';
+ let pdf='%PDF-1.4\n%UPGARAGE\n',offsets=[0];
+ for(let i=1;i<objects.length;i++){offsets[i]=enc.encode(pdf).length;pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=enc.encode(pdf).length;pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+ for(let i=1;i<objects.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+ pdf+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+ const blob=new Blob([enc.encode(pdf)],{type:'application/pdf'});
+ const file=new File([blob],'up-garage-relatorio.pdf',{type:'application/pdf'});
+ if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+  navigator.share({files:[file],title:'Relatorio Up! Garage'}).catch(err=>{if(err.name!=='AbortError')fallbackDownload(blob)});
+ }else fallbackDownload(blob);
+}
+function fallbackDownload(blob){
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='up-garage-relatorio.pdf';a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 function renderFinance(){
  const costs=records.filter(r=>Number(r.cost)>0);
