@@ -1,0 +1,1 @@
+# Up! Garage\n\nAplicativo web instalável para iPhone. Os dados são armazenados localmente no aparelho. Use Exportar CSV e Backup completo para manter cópias.\n\nPara publicar: GitHub Pages → Settings → Pages → Deploy from a branch → main → /(root).
